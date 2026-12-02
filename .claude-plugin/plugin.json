@@ -1,0 +1,9 @@
+{
+  "name": "prelaunch-check",
+  "description": "Pre-launch security check for AI-built apps: data between users, private pages, paid features, secret keys, storage, auth emails and payments. Read-only.",
+  "version": "1.0.0",
+  "author": { "name": "UserB", "url": "https://userb.app" },
+  "homepage": "https://github.com/userb-app/prelaunch-check",
+  "license": "MIT",
+  "keywords": ["security", "supabase", "rls", "lovable", "pre-launch", "vibe-coding"]
+}

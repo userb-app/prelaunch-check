@@ -1,0 +1,11 @@
+{
+  "name": "userb",
+  "owner": { "name": "UserB", "url": "https://userb.app" },
+  "plugins": [
+    {
+      "name": "prelaunch-check",
+      "source": "./",
+      "description": "Pre-launch security check for AI-built apps (Lovable, Bolt, Cursor, Claude Code). Read-only."
+    }
+  ]
+}
