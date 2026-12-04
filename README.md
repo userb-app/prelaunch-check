@@ -15,6 +15,46 @@ Ask your AI *"check my app before launch"* and it goes through 10 checks on your
 
 Every ❌ comes with a fix prompt you can paste back into your AI builder.
 
+## Example: a real run
+
+We ran it on a small demo CRM (Next.js + Supabase) that has three bugs on purpose. With no hints, it found all three:
+
+```
+## Pre-launch check: Cartera
+
+Next.js 15 (server components + server actions) + Supabase (auth + 3 tables in migrations), no payments or storage code.
+
+| # | Check                                         | Result | Where                                                        |
+|---|-----------------------------------------------|--------|--------------------------------------------------------------|
+| 1 | Users can't see each other's data             | ❌     | supabase/migrations/20261101000000_clientes.sql:12-13       |
+| 2 | Private pages locked on the server            | ✅     | app/page.tsx:17, app/reportes/page.tsx:12                    |
+| 3 | Free accounts can't reach paid features       | ❌     | app/reportes/page.tsx:12 (no plan check); clientes.sql:14-15 |
+| 4 | No secret keys in the browser                 | ✅     | only the public URL and anon key                             |
+| 5 | Public database key only opens public tables  | ❌     | clientes.sql:13 + open sign-up                               |
+| 6 | Private files in private storage              | n/a    | no storage                                                   |
+| 7 | Sign-up and reset emails will arrive          | ❓     | supabase/config.toml:238 (custom SMTP commented out)         |
+| 8 | Email links point to the real domain          | ❓     | supabase/config.toml:160 (127.0.0.1, local values)           |
+| 9 | Payments confirmed by the server              | n/a    | no payment code yet                                          |
+| 10| Secrets not committed or downloadable         | ✅     | .env* ignored, only .env.example tracked                     |
+
+### Fix first
+
+**Users can't see each other's data (#1, #5)**: the select policy on `clients` is
+`using (true)`, so every signed-in user sees every other user's clients. Sign-up is
+open, so anyone can create an account and read the whole table with the public key.
+Fix prompt:
+> In supabase/migrations/20261101000000_clientes.sql the select policy "Clients: select"
+> uses `using (true)`. Add a new migration that drops it and creates one so each user
+> can only read rows where `user_id = auth.uid()`. Show me the SQL before applying it.
+
+**Free accounts can't reach paid features (#3)**: /reportes is a Pro feature but only
+hidden in the menu; the page checks the session, not the plan. The 3-client limit is
+only checked in the server action, while the insert policy lets a free user add as many
+clients as they want by calling the Supabase API directly.
+Fix prompt:
+> ...
+```
+
 ## The 10 checks
 
 1. **Users can't see each other's data**: Supabase RLS policies, Firebase rules, API routes that load by id
