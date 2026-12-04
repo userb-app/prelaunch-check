@@ -52,7 +52,9 @@ hidden in the menu; the page checks the session, not the plan. The 3-client limi
 only checked in the server action, while the insert policy lets a free user add as many
 clients as they want by calling the Supabase API directly.
 Fix prompt:
-> ...
+> In app/reportes/page.tsx, read the user's plan on the server and send free users to
+> /planes. Then enforce the 3-client limit in the database (insert policy or a before
+> insert trigger), not only in lib/actions.ts. Show me the SQL before applying it.
 ```
 
 ## The 10 checks
