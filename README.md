@@ -81,7 +81,9 @@ Details, what counts as a fail and the fix prompts: [`references/checks.md`](ski
 
 ## Install
 
-### Claude Code
+### Claude Code (terminal or editor extension)
+
+In the Claude Code CLI or the VS Code / JetBrains extension:
 
 ```
 /plugin marketplace add userb-app/prelaunch-check
@@ -92,11 +94,13 @@ Or copy the folder by hand: put [`skills/prelaunch-check`](skills/prelaunch-chec
 
 Then ask: *"check my app before launch"*.
 
-### Claude.ai (web and desktop)
+### Claude.ai and the Claude app (web, desktop, Claude Code on the web)
 
-1. Download [`dist/prelaunch-check.zip`](dist/prelaunch-check.zip).
-2. Settings → Capabilities → Skills → Upload skill.
-3. Upload your code (or connect the repo) and ask: *"check my app before launch"*.
+The `/plugin` commands above only work in the terminal. In the Claude app, upload the skill instead:
+
+1. Download [`dist/prelaunch-check.zip`](https://github.com/userb-app/prelaunch-check/raw/main/dist/prelaunch-check.zip).
+2. Settings → Capabilities → Skills → Upload skill, and pick the zip.
+3. Open a chat or a Claude Code session on your repo and ask: *"check my app before launch"*.
 
 ### Cursor
 
