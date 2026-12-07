@@ -36,6 +36,8 @@ Fix prompt template:
 - A check only inside a client component (`useEffect(() => { if (!user) router.push('/login') })`) → ❌: the page and its data requests still load for anyone.
 - Admin pages: the check must verify the **role** on the server (a column read on the server, a custom claim, an allow-list), not just "is logged in". `if (user.email === 'me@…')` in client code → ❌.
 - API routes and server actions used by those pages need the same check.
+- Endpoints meant only for machines (cron jobs, webhooks, internal tasks) must reject requests without their secret. A check like `if (process.env.CRON_SECRET && header !== process.env.CRON_SECRET)` lets everyone in when the variable is missing → ❌. It must fail closed: no secret configured = refuse.
+- Internal tools that live in the same app (a CRM, a leads list, an admin export) are the most common miss: the middleware matcher often covers `/app` or `/dashboard` but not `/crm` or `/api/crm`. List every top-level route folder and confirm each one is either public on purpose or protected.
 
 Fix prompt template:
 > `<route>` is only protected in the browser. Add a server-side check in `<middleware.ts / the layout / the route handler>` so a request without a session gets redirected to /login (pages) or 401 (API), and only users with role `admin` can open `/admin`. The data behind it must also be refused without a session.
@@ -146,6 +148,7 @@ Fix prompt template:
 - `.env`, `.env.local`, `.env.production`, `serviceAccountKey.json`, `*.pem` tracked in git (`git ls-files | grep -E '\.env|serviceAccount|\.pem$'`) → ❌.
 - `.gitignore` missing `.env*` → ❌ (warn even if nothing is committed yet).
 - Files inside `public/` or `static/` are served to everyone: any `.env`, backup, `.sql` dump or JSON with keys there → ❌.
+- Secrets with a fallback value in code: `process.env.AUTH_SECRET ?? "dev-secret"`, `|| "changeme"`, or a default JWT/session secret. If the env var is missing in production, sessions are signed with a value that is public in the repo, so anyone can forge a login → ❌ (fail closed: throw if the secret is missing in production). If the code is fine but you can't see the deployed env vars, mark ❓ and tell the user where to confirm them.
 - Production source maps (`productionBrowserSourceMaps: true`, `build.sourcemap: true` in Vite) publish the original source → mention as a note, not a ❌, unless secrets are in it.
 
 Fix prompt template:
