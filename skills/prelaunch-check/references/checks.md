@@ -14,15 +14,23 @@ The leak AI builders miss most: every logged-in user can read (or edit) every ot
   - `using (true)` on `select`, `update` or `delete` of a table with user data → ❌ (everyone sees everything).
   - `using (auth.role() = 'authenticated')` alone → ❌ (any logged-in user sees all rows).
   - Good: `using (auth.uid() = user_id)` or a membership check (`exists (select 1 from members m where m.org_id = t.org_id and m.user_id = auth.uid())`).
+  - `using (true)` on a policy `to authenticated` is the one built-in scanners miss: a policy exists, so the advisor is green, but every signed-in user reads every row → ❌.
   - `insert` policies need `with check (auth.uid() = user_id)`, or users can create rows in someone else's name.
-- Views: a `create view` over private tables without `security_invoker = true` bypasses RLS → ❌.
-- `security definer` functions callable by `anon`/`authenticated` that return rows from private tables without checking `auth.uid()` → ❌.
+  - `update` policies need **both** `using (…)` and `with check (…)`. With `using (auth.uid() = user_id)` alone, a user can rewrite `user_id` / `owner_id` / `tenant_id` on their own row and move it into someone else's account → ❌.
+- New tables are the usual miss: tables created by later migrations or raw SQL don't get RLS turned on automatically (the dashboard does it, SQL doesn't). Check every `create table`, including the newest migrations → ❌ for each one without `enable row level security`.
+- Views: a `create view` over private tables without `security_invoker = true` runs as its owner and bypasses RLS → ❌. Same for materialized views exposed through the API.
+- `security definer` functions bypass RLS. The AI often writes one to "fix" a permission error, which hides the error by skipping the rules. For each one:
+  - it's callable at `/rest/v1/rpc/<name>`: `EXECUTE` is granted to `public` by default, so check for `revoke execute on function <name> from public, anon;` (revoking from `anon` alone isn't enough) → ❌ if missing and it touches private data;
+  - it must check `auth.uid()` inside before returning or changing rows → ❌ if it doesn't;
+  - it should `set search_path = ''` → mention if missing.
 
 **Firebase** (`firestore.rules`): `allow read, write: if true;` or `if request.auth != null;` on user collections → ❌. Good: `if request.auth.uid == resource.data.ownerId` (and `request.resource.data.ownerId` on writes).
 
 **Own API / server code**: routes that load a record by id (`/api/invoices/[id]`, `getNote(id)`) must also filter by the current user or their org. A query by id alone → ❌.
 
 If migrations aren't in the repo (common with Lovable/Bolt), mark ❓ and tell the user: Supabase dashboard → Authentication → Policies, look for tables marked "RLS disabled" and policies whose expression is `true`.
+
+Reading the policies is not proof. Always add to "Check by hand": sign in as two test users in two browsers, copy an id from user A's URL or network tab, and request it as user B, then with no session. Do the same for every view and every `/rpc/` function, not only the tables.
 
 Fix prompt template:
 > In `<table>` the <select/update/delete> policy allows <every user / everyone>. Change it so each user can only <read/edit> rows where `user_id = auth.uid()` (or rows of an org they belong to via `<members table>`). Keep the app working for the owner. Show me the SQL migration before applying it.
@@ -47,7 +55,8 @@ Fix prompt template:
 ## 3. Free accounts can't reach paid features
 
 - Find where the plan lives (`plan`, `tier`, `is_pro`, `subscription_status`, `credits` columns or user metadata).
-- Who can write it? If users can update their own row in that table (an RLS `update` policy with `auth.uid() = id` and no column restriction), a user can set `plan = 'pro'` from the browser → ❌. Good: plan columns only written by the server/webhook (service role), or a column-level restriction / separate table.
+- Who can write it? If users can update their own row in that table (an RLS `update` policy with `auth.uid() = id` and no column restriction), a user can set `plan = 'pro'` or `role = 'admin'` from the browser → ❌. This is a **grant** problem, not a policy problem: the policy looks correct and the advisors are green. Good: `revoke update on <table> from authenticated; grant update (full_name, avatar_url, …) on <table> to authenticated;` (only the columns users may edit), with plan/role written only by the server or the payment webhook (service role), or kept in a separate table users can't write.
+- Same for `role`, `is_admin`, `credits`, `trial_ends_at`, `org_id`: any column that grants power must not be in the user-editable list.
 - Supabase `user_metadata` is editable by the user → plan stored there is ❌. (`app_metadata` is server-only, fine.)
 - Paid features gated only in the UI (`{isPro && <Button/>}`) while the API route or Edge Function does the work without checking the plan → ❌.
 - Usage limits (credits, "5 per day") counted in the browser or localStorage → ❌.
@@ -99,6 +108,7 @@ Fix prompt template:
 
 - Supabase: look for `storage.buckets` inserts / `createBucket(…, { public: true })`, and `getPublicUrl(` calls. Firebase: `storage.rules` with `allow read: if true`.
 - ❌ if a public bucket stores private uploads: invoices, IDs, CVs/resumes, contracts, medical or financial documents, private photos, exports.
+- A private bucket can still be listed: a `select` policy on `storage.objects` with only `using (bucket_id = '<bucket>')` lets any signed-in user (or anon, if it's `to public`) list and download every file in it → ❌.
 - Good: private bucket + `createSignedUrl(…, expiresIn)` + storage policies scoped to the owner's folder (`(storage.foldername(name))[1] = auth.uid()::text`).
 - Predictable paths (`/invoices/1.pdf`, `/uploads/<email>.pdf`) in a public bucket are especially bad.
 
@@ -121,6 +131,7 @@ Fix prompt template:
 
 - Search for `localhost`, `127.0.0.1`, `*.vercel.app` / `*.lovable.app` / `*.netlify.app` preview URLs in: `emailRedirectTo`, `redirectTo`, `site_url`, `NEXT_PUBLIC_SITE_URL`, `additional_redirect_urls` in `supabase/config.toml`, OAuth callback settings.
 - ❌ if production code builds links from a hard-coded localhost/preview URL. ❓ for dashboard settings (Supabase → Authentication → URL Configuration; Google/GitHub OAuth consoles).
+- Supabase's `site_url` is left on its default (`http://localhost:3000`) far more often than people think, and it's what confirmation links fall back to. Common after connecting a custom domain: the app moves, the auth settings still point to the old preview address, and sign-up and reset links go nowhere. Always add this to "Check by hand" if `site_url` isn't set in `supabase/config.toml` for production.
 - Prefer `window.location.origin` or an env var set per environment.
 
 Fix prompt template:
@@ -135,7 +146,8 @@ Fix prompt template:
   - Stripe: `stripe.webhooks.constructEvent(rawBody, sig, secret)` (raw body, not parsed JSON).
   - Paddle: `paddle.webhooks.unmarshal(...)` or HMAC check of `Paddle-Signature`.
   - Lemon Squeezy: HMAC of `X-Signature`.
-- No webhook, or a webhook that doesn't verify → ❌. Price or amount sent from the client into checkout creation → ❌ (use a server-side price id).
+- No webhook, or a webhook that doesn't verify → ❌. This includes Supabase Edge Functions used as webhooks: they're usually deployed with `--no-verify-jwt` so the provider can call them, which means anyone can call them too, and only the signature check stands between a forged `checkout.session.completed` and a free upgrade.
+- Price or amount sent from the client into checkout creation → ❌ (use a server-side price id).
 - Idempotency: processing the same event twice shouldn't double credits (nice to have; mention, don't fail).
 
 Fix prompt template:
@@ -153,3 +165,9 @@ Fix prompt template:
 
 Fix prompt template:
 > `<file>` with secrets is committed to the repo. Remove it from git (keep it locally), add `.env*` to `.gitignore`, and list which keys inside it I need to rotate.
+
+---
+
+## Also worth a look (not one of the 10, mention as a note)
+
+- **Saves that only look saved.** Client code that calls `supabase.from(…).insert/update/upsert(…)` and shows a success message without checking the returned `error`. When an RLS policy or a storage rule rejects the write, the user sees "Saved!" and nothing is stored. Search for inserts/updates whose result isn't checked, and suggest showing the error instead of the toast.
