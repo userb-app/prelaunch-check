@@ -57,6 +57,7 @@ Fix prompt template:
 - Find where the plan lives (`plan`, `tier`, `is_pro`, `subscription_status`, `credits` columns or user metadata).
 - Who can write it? If users can update their own row in that table (an RLS `update` policy with `auth.uid() = id` and no column restriction), a user can set `plan = 'pro'` or `role = 'admin'` from the browser → ❌. This is a **grant** problem, not a policy problem: the policy looks correct and the advisors are green. Good: `revoke update on <table> from authenticated; grant update (full_name, avatar_url, …) on <table> to authenticated;` (only the columns users may edit), with plan/role written only by the server or the payment webhook (service role), or kept in a separate table users can't write.
 - Same for `role`, `is_admin`, `credits`, `trial_ends_at`, `org_id`: any column that grants power must not be in the user-editable list.
+- Premium **fields** hidden only on screen: the UI doesn't show them to free users, but the query still selects them (`select('*')`, or a table free users can read in full). RLS limits rows, not columns, so anyone calling the API directly gets them → ❌. Good: premium data in its own table with a plan check in its policy, a column-level `grant select (…)`, or a server route / RPC that returns only what the plan allows.
 - Supabase `user_metadata` is editable by the user → plan stored there is ❌. (`app_metadata` is server-only, fine.)
 - Paid features gated only in the UI (`{isPro && <Button/>}`) while the API route or Edge Function does the work without checking the plan → ❌.
 - Usage limits (credits, "5 per day") counted in the browser or localStorage → ❌.
@@ -170,4 +171,6 @@ Fix prompt template:
 
 ## Also worth a look (not one of the 10, mention as a note)
 
+- **Mock data hiding broken queries.** The AI often wraps a fetch in `try/catch` (or `if (!data?.length)`) and falls back to hardcoded sample arrays. The screen looks perfect in preview because the real query is failing. Search for hardcoded sample/demo/mock arrays next to database calls in production code, and suggest showing an empty state or an error instead.
+- **Public forms without limits.** A waitlist, contact or sign-up form that writes straight to the database (an `anon` insert policy, or an open API route) with no rate limit, CAPTCHA or honeypot field gets filled by bots within days of launch. Validation in the browser is only UX: the server or the policy has to check the data again.
 - **Saves that only look saved.** Client code that calls `supabase.from(…).insert/update/upsert(…)` and shows a success message without checking the returned `error`. When an RLS policy or a storage rule rejects the write, the user sees "Saved!" and nothing is stored. Search for inserts/updates whose result isn't checked, and suggest showing the error instead of the toast.
