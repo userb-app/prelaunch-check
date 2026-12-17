@@ -139,6 +139,15 @@ Found a false positive, or a leak pattern that's missing? Open an issue or a pul
 
 MIT
 
+## Run the crash test yourself (open source)
+
+The engine behind UserB's crash test is open source: [userb-app/crash-test](https://github.com/userb-app/crash-test) (AGPL-3.0). Run it from your machine or your CI:
+
+```bash
+npx playwright install chromium
+npx @userb/crash-test https://my-app.lovable.app
+```
+
 ## UserB Crash Lab connector for Claude
 
 UserB also runs a remote MCP connector, so Claude can crash-test a published app for you and bring back what to fix.
