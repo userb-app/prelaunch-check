@@ -150,11 +150,13 @@ UserB also runs a remote MCP connector, so Claude can crash-test a published app
 | Tool | What it does |
 |---|---|
 | `crash_test(url, language?)` | Starts a free crash test of a public web app and returns a `check_id`. Takes about 2–5 minutes. |
-| `get_report(check_id, language?)` | Returns the dents found, how each area held up, what to fix first with a prompt for your AI builder, and a link to the full report with screenshots. |
+| `get_report(check_id, language?, include_prompts?)` | Returns the dents found, how each area held up, what to fix first with a suggested prompt for your AI builder, and a link to the full report with screenshots. `include_prompts: false` gives a shorter summary. |
 
 **What it tests:** the app on 12 phone, tablet and desktop screens; every button, menu and search box; broken pages, errors and links; and what anyone can see from outside (secret keys in browser code, private pages open without sign-in, public files).
 
 **Safe on production:** read-only. It never submits forms, sends POST requests, signs in or changes data. Secret keys it finds are never shown, only flagged. It only tests public addresses (no localhost or private IPs).
+
+**Troubleshooting:** if a test can't finish, the app didn't load in time or showed a bot-protection screen (Cloudflare, Vercel): make sure the address is public, or test a preview address. If `get_report` says it's still running, wait about a minute and ask again.
 
 **Limits:** up to 3 tests per site per day (a test from the last 24 hours is reused) and a daily cap for the connector.
 
