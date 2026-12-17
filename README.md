@@ -138,3 +138,24 @@ Found a false positive, or a leak pattern that's missing? Open an issue or a pul
 ## License
 
 MIT
+
+## UserB Crash Lab connector for Claude
+
+UserB also runs a remote MCP connector, so Claude can crash-test a published app for you and bring back what to fix.
+
+- **Server URL:** `https://userb.app/api/mcp` (Streamable HTTP, no account or sign-in needed)
+- **Add it in Claude:** Settings → Connectors → Add custom connector → paste the URL.
+- **Try:** "Crash-test https://my-app.lovable.app before I launch it."
+
+| Tool | What it does |
+|---|---|
+| `crash_test(url, language?)` | Starts a free crash test of a public web app and returns a `check_id`. Takes about 2–5 minutes. |
+| `get_report(check_id, language?)` | Returns the dents found, how each area held up, what to fix first with a prompt for your AI builder, and a link to the full report with screenshots. |
+
+**What it tests:** the app on 12 phone, tablet and desktop screens; every button, menu and search box; broken pages, errors and links; and what anyone can see from outside (secret keys in browser code, private pages open without sign-in, public files).
+
+**Safe on production:** read-only. It never submits forms, sends POST requests, signs in or changes data. Secret keys it finds are never shown, only flagged. It only tests public addresses (no localhost or private IPs).
+
+**Limits:** up to 3 tests per site per day (a test from the last 24 hours is reused) and a daily cap for the connector.
+
+**Privacy:** [userb.app/en/privacy](https://userb.app/en/privacy) · **Terms:** [userb.app/en/terms](https://userb.app/en/terms) · **Support:** hola@userb.app
